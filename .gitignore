@@ -1,2 +1,12 @@
 *.so
 *.o
+
+# Compiled program
+RobotWarz
+
+# Temporary test configurations
+config-test.txt
+config-long-test.txt
+
+# Backup files
+*.backup
