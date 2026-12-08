@@ -301,7 +301,8 @@ bool Arena::load_robots()
 }
 
 // Place all robots in random empty locations
-void Arena::place_robots()
+//void Arena::place_robots()
+bool Arena::place_robots()
 {
     std::cout << "\nPlacing robots...\n";
 
@@ -322,7 +323,7 @@ void Arena::place_robots()
     if (static_cast<int>(robots.size()) > empty_cells)
     {
         std::cerr << "Not enough empty spaces for all robots!\n";
-        return;
+        return false;
     }
 
     for (std::size_t i = 0; i < robots.size(); i++)
@@ -358,6 +359,8 @@ void Arena::place_robots()
                   << " placed at ("
                   << row << ", " << col << ")\n";
     }
+
+    return true;
 }
 
 
@@ -664,56 +667,70 @@ else if (weapon == railgun)
 
 
     // FLAMETHROWER: Three cells wide and four cells away
-    // FLAMETHROWER: Attacks a three-cell-wide path up to four cells away
+
+    // FLAMETHROWER: Three cells wide and four cells long
     else if (weapon == flamethrower)
     {
-    int row_change = shot_row - start_row;
-    int col_change = shot_col - start_col;
+        int row_change = shot_row - start_row;
+        int col_change = shot_col - start_col;
 
-    int steps = std::max(
-        std::abs(row_change),
-        std::abs(col_change)
-    );
+        // Determine how far away the requested target is
+        int steps = std::max(
+            std::abs(row_change),
+            std::abs(col_change)
+        );
 
-    if (steps == 0 || steps > 4)
-    {
-        return;
-    }
-
-    // Only allow horizontal, vertical, or diagonal directions
-    int row_step = (row_change == 0) ? 0 : row_change / std::abs(row_change);
-    int col_step = (col_change == 0) ? 0 : col_change / std::abs(col_change);
-
-    // Direction perpendicular to the attack
-    int side_row = -col_step;
-    int side_col = row_step;
-
-    // Attack three cells wide at each distance
-    for (int distance = 1; distance <= 4; distance++)
-    {
-        for (int side = -1; side <= 1; side++)
+        // Only allow horizontal, vertical, or diagonal attacks
+        if ((row_change != 0 && col_change != 0 &&
+             std::abs(row_change) != std::abs(col_change)) ||
+            steps == 0 || steps > 4)
         {
-            int row = start_row + row_step * distance + side_row * side;
-            int col = start_col + col_step * distance + side_col * side;
+            std::cout << "Invalid flamethrower target!\n";
+            return;
+        }
 
-            if (!is_inside_board(row, col))
+        // Determine attack direction
+        int row_step = (row_change == 0) ? 0 :
+                       row_change / std::abs(row_change);
+
+        int col_step = (col_change == 0) ? 0 :
+                       col_change / std::abs(col_change);
+
+        // Calculate the direction perpendicular to the attack
+        int side_row = -col_step;
+        int side_col = row_step;
+
+
+        // Attack three cells wide and four cells long
+        for (int distance = 1; distance <= 4; distance++)
+        {
+            for (int side = -1; side <= 1; side++)
             {
-                continue;
-            }
+                int row = start_row + row_step * distance
+                          + side_row * side;
 
-            RobotInfo* target = find_robot(row, col);
+                int col = start_col + col_step * distance
+                          + side_col * side;
 
-            if (target != nullptr && target->robot != robot)
-            {
-                apply_damage(
-                    *target,
-                    30 + std::rand() % 21
-                );
+                if (!is_inside_board(row, col))
+                {
+                    continue;
+                }
+
+                RobotInfo* target = find_robot(row, col);
+
+                if (target != nullptr && target->robot != robot)
+                {
+                    apply_damage(
+                        *target,
+                        30 + std::rand() % 21
+                    );
+                }
             }
         }
     }
 }
-}
+
 
 // Find a living robot at a specific location
 RobotInfo* Arena::find_robot(int row, int col)
@@ -832,7 +849,6 @@ void Arena::handle_movement(
             std::cout << robot->m_name
                       << " fell into a pit and cannot move!\n";
             
-            current_robot.underlay = current_underlay;
             return;
         }
 
@@ -850,6 +866,7 @@ void Arena::handle_movement(
 
             if (robot->get_health() <= 0)
             {
+                current_robot.underlay = current_underlay;
                 return;
             }
         }
@@ -860,6 +877,9 @@ void Arena::handle_movement(
 
         board[current_row][current_col] = 'R';
     }
+
+    // Save the terrain underneath the robot for its next turn
+    current_robot.underlay = current_underlay;
 
     std::cout << robot->m_name
               << " moved to ("
@@ -1042,7 +1062,11 @@ bool Arena::start_game(const std::string& config_file)
 
     // Place obstacles and robots
     place_obstacles();
-    place_robots();
+
+    if (!place_robots())
+    {
+        return false;
+    }
 
     // Start playing
     run_game();

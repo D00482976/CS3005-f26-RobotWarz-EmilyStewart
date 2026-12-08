@@ -46,7 +46,8 @@ private:
     void create_board();
     void place_obstacles();
     bool load_robots();
-    void place_robots();
+    ///////
+    bool place_robots();
 
     // Display functions
     void display_board();
